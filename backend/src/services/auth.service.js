@@ -16,9 +16,19 @@ function signToken(user) {
   });
 }
 
+export function buildWalletId(name, userId) {
+  const slug =
+    String(name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '') || 'user';
+  return `${slug}${userId}@cgm`;
+}
+
 function formatUserWallet(row, inrMeta = null) {
   const wallet = {
     id: Number(row.wallet_id),
+    walletId: row.user_wallet_id,
     currency: row.currency,
     balance: fxService.toMoneyString(row.balance),
     updatedAt: row.wallet_updated_at,
@@ -33,6 +43,7 @@ function formatUserWallet(row, inrMeta = null) {
   return {
     user: {
       id: Number(row.user_id),
+      walletId: row.user_wallet_id,
       name: row.name,
       email: row.email,
       country: row.country,
@@ -59,6 +70,12 @@ async function register({ name, email, password, country = 'IN' }) {
       [normalizedName, normalizedEmail, normalizedCountry, passwordHash]
     );
     const userId = Number(userResult.insertId);
+    const walletHandle = buildWalletId(normalizedName, userId);
+
+    await conn.execute('UPDATE users SET wallet_id = ? WHERE id = ?', [
+      walletHandle,
+      userId,
+    ]);
 
     const [walletResult] = await conn.execute(
       'INSERT INTO wallets (user_id, currency, balance) VALUES (?, ?, 0.0000)',
@@ -75,6 +92,7 @@ async function register({ name, email, password, country = 'IN' }) {
       token,
       user: {
         id: userId,
+        walletId: walletHandle,
         name: normalizedName,
         email: normalizedEmail,
         country: normalizedCountry,
@@ -82,6 +100,7 @@ async function register({ name, email, password, country = 'IN' }) {
       },
       wallet: {
         id: walletId,
+        walletId: walletHandle,
         currency: walletCurrency,
         balance: '0.0000',
         inrEquivalent: '0.0000',
@@ -105,6 +124,7 @@ async function login({ email, password }) {
   const [rows] = await pool.execute(
     `SELECT
        u.id AS user_id,
+       u.wallet_id AS user_wallet_id,
        u.name,
        u.email,
        u.country,
@@ -149,6 +169,7 @@ async function getProfile(userId) {
   const [rows] = await pool.execute(
     `SELECT
        u.id AS user_id,
+       u.wallet_id AS user_wallet_id,
        u.name,
        u.email,
        u.country,

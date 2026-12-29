@@ -239,8 +239,7 @@ async function withdraw({ userId, amount, pin, note = null }) {
  */
 async function transfer({
   userId,
-  recipientEmail = null,
-  recipientWalletId = null,
+  recipientWalletId,
   amount,
   pin,
   note = null,
@@ -261,32 +260,19 @@ async function transfer({
   }
   const senderWalletId = Number(senderLookup[0].id);
 
-  let recipientRow = null;
-  if (recipientWalletId !== null && recipientWalletId !== undefined) {
-    const [rows] = await pool.execute(
-      `SELECT w.id AS wallet_id, u.email, u.name
-       FROM wallets w
-       INNER JOIN users u ON u.id = w.user_id
-       WHERE w.id = ?
-       LIMIT 1`,
-      [Number(recipientWalletId)]
-    );
-    recipientRow = rows[0] || null;
-  } else if (recipientEmail) {
-    const normalizedEmail = String(recipientEmail).trim().toLowerCase();
-    const [rows] = await pool.execute(
-      `SELECT w.id AS wallet_id, u.email, u.name
-       FROM users u
-       INNER JOIN wallets w ON w.user_id = u.id
-       WHERE u.email = ?
-       LIMIT 1`,
-      [normalizedEmail]
-    );
-    recipientRow = rows[0] || null;
-  }
+  const normalizedHandle = String(recipientWalletId || '').trim().toLowerCase();
+  const [recipientRows] = await pool.execute(
+    `SELECT w.id AS wallet_id, u.wallet_id AS wallet_handle, u.email, u.name
+     FROM users u
+     INNER JOIN wallets w ON w.user_id = u.id
+     WHERE u.wallet_id = ?
+     LIMIT 1`,
+    [normalizedHandle]
+  );
+  const recipientRow = recipientRows[0] || null;
 
   if (!recipientRow) {
-    throw new AppError(404, 'RECIPIENT_NOT_FOUND', 'Recipient wallet was not found.');
+    throw new AppError(404, 'RECIPIENT_NOT_FOUND', 'Recipient wallet ID was not found.');
   }
 
   const receiverWalletId = Number(recipientRow.wallet_id);
@@ -438,7 +424,8 @@ async function transfer({
         note: cleanNote,
       },
       recipient: {
-        walletId: receiverWalletId,
+        id: receiverWalletId,
+        walletId: recipientRow.wallet_handle,
         name: recipientRow.name,
         email: recipientRow.email,
         creditedAmount: conversion.convertedAmount,
@@ -526,7 +513,8 @@ async function getHistory({ userId, type = null, status = null, page = 1, limit 
        t.note,
        t.created_at,
        cu.name AS counterparty_name,
-       cu.email AS counterparty_email
+       cu.email AS counterparty_email,
+       cu.wallet_id AS counterparty_wallet_handle
      FROM transactions t
      LEFT JOIN wallets cw ON cw.id = t.counterparty_wallet_id
      LEFT JOIN users cu ON cu.id = cw.user_id
@@ -540,6 +528,7 @@ async function getHistory({ userId, type = null, status = null, page = 1, limit 
     id: Number(row.id),
     walletId: Number(row.wallet_id),
     counterpartyWalletId: row.counterparty_wallet_id ? Number(row.counterparty_wallet_id) : null,
+    counterpartyWalletHandle: row.counterparty_wallet_handle || null,
     counterpartyName: row.counterparty_name || null,
     counterpartyEmail: row.counterparty_email || null,
     txType: row.tx_type,

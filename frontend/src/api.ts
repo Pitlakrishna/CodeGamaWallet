@@ -20,6 +20,7 @@ export const countries = [
 
 export type User = {
   id: string;
+  walletId?: string;
   name: string;
   email: string;
   country?: string;
@@ -53,6 +54,7 @@ export type Item = {
   status: TxStatus;
   note: string | null;
   counterpartyWalletId: number | null;
+  counterpartyWalletHandle: string | null;
   counterpartyName: string | null;
   counterpartyEmail: string | null;
   balanceAfter?: string;
@@ -106,6 +108,7 @@ type BackendHistoryRow = {
   id: number;
   walletId: number;
   counterpartyWalletId: number | null;
+  counterpartyWalletHandle?: string | null;
   counterpartyName: string | null;
   counterpartyEmail: string | null;
   txType: TxType;
@@ -238,6 +241,7 @@ function mapHistoryItem(row: BackendHistoryRow): Item {
     status: row.status,
     note: row.note,
     counterpartyWalletId: row.counterpartyWalletId,
+    counterpartyWalletHandle: row.counterpartyWalletHandle || null,
     counterpartyName: row.counterpartyName,
     counterpartyEmail: row.counterpartyEmail,
   };
@@ -315,6 +319,7 @@ async function fetchRead<P extends keyof Reads>(
     const data = await requestApi<{
       user: {
         id: number;
+        walletId?: string;
         name: string;
         email: string;
         country?: string;
@@ -323,6 +328,7 @@ async function fetchRead<P extends keyof Reads>(
     }>("auth/me", { signal });
     return {
       id: String(data.user.id),
+      walletId: data.user.walletId,
       name: data.user.name,
       email: data.user.email,
       country: data.user.country,
@@ -332,7 +338,8 @@ async function fetchRead<P extends keyof Reads>(
 
   if (path === "wallet" || path === "wallet/balance") {
     const data = await requestApi<{
-      walletId: number;
+      id?: number;
+      walletId: string | number;
       currency: Currency;
       balance: string;
       inrEquivalent?: string;
@@ -485,8 +492,7 @@ export type Intent = {
   key: string;
   body: {
     amount: string;
-    recipientEmail?: string;
-    recipientWalletId?: number;
+    recipientWalletId?: string;
     pin?: string;
   };
 };

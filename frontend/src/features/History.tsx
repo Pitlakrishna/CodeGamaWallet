@@ -36,13 +36,13 @@ function Detail({ item, close }: { item: Item; close: () => void }) {
           <dd>{money(item.inrEquivalent, "INR")}</dd>
           <dt>FX rate to INR</dt>
           <dd>1 {item.currency} = {item.fxRateToInr.replace(/\.?0+$/, "")} INR</dd>
-          {item.counterpartyEmail && (
+          {(item.counterpartyWalletHandle || item.counterpartyEmail) && (
             <>
               <dt>Counterparty</dt>
               <dd>
                 {item.counterpartyName
-                  ? `${item.counterpartyName} (${item.counterpartyEmail})`
-                  : item.counterpartyEmail}
+                  ? `${item.counterpartyName} (${item.counterpartyWalletHandle || item.counterpartyEmail})`
+                  : item.counterpartyWalletHandle || item.counterpartyEmail}
               </dd>
             </>
           )}

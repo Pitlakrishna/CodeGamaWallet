@@ -40,7 +40,6 @@ async function transfer(req, res, next) {
   try {
     const data = await txService.transfer({
       userId: req.user.id,
-      recipientEmail: req.body.recipientEmail,
       recipientWalletId: req.body.recipientWalletId,
       amount: req.body.amount,
       pin: req.body.pin,

@@ -194,29 +194,23 @@ export function Payment({
                     key: crypto.randomUUID(),
                     body: {
                       amount: v.amount,
-                      ...(transfer
-                        ? who.includes("@")
-                          ? { recipientEmail: who }
-                          : { recipientWalletId: Number(who) }
-                        : {}),
+                      ...(transfer ? { recipientWalletId: who } : {}),
                     },
                   });
                 })}
               >
                 {transfer && (
                   <label>
-                    Recipient
+                    Recipient Wallet ID
                     <input
-                      placeholder="Email or numeric wallet ID"
+                      placeholder="e.g. alicesharma1@cgm"
                       {...register("recipient", {
                         validate: (v) =>
                           z
-                            .union([
-                              z.string().email().max(254),
-                              z.string().regex(/^[1-9]\d*$/),
-                            ])
-                            .safeParse(v.trim()).success ||
-                          "Enter a valid email or wallet ID",
+                            .string()
+                            .regex(/^[a-z0-9]+@cgm$/)
+                            .safeParse(v.trim().toLowerCase()).success ||
+                          "Enter a valid Wallet ID (e.g. alicesharma1@cgm)",
                       })}
                     />
                     <small role="alert">{errors.recipient?.message}</small>
@@ -263,9 +257,7 @@ export function Payment({
                 {transfer && (
                   <>
                     <strong>
-                      To{" "}
-                      {intent.body.recipientEmail ||
-                        intent.body.recipientWalletId}
+                      To {intent.body.recipientWalletId}
                     </strong>
                   </>
                 )}

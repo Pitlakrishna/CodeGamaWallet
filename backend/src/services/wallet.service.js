@@ -6,9 +6,10 @@ import * as fxService from './fx.service.js';
 
 async function getBalance(userId) {
   const [rows] = await pool.execute(
-    `SELECT id, user_id, currency, balance, updated_at
-     FROM wallets
-     WHERE user_id = ?
+    `SELECT w.id, w.user_id, w.currency, w.balance, w.updated_at, u.wallet_id AS user_wallet_id
+     FROM wallets w
+     INNER JOIN users u ON u.id = w.user_id
+     WHERE w.user_id = ?
      LIMIT 1`,
     [userId]
   );
@@ -23,7 +24,8 @@ async function getBalance(userId) {
   const inrEquivalent = fxService.toMoneyString(new Decimal(balanceStr).times(fxRateToInr));
 
   return {
-    walletId: Number(wallet.id),
+    id: Number(wallet.id),
+    walletId: wallet.user_wallet_id,
     currency: wallet.currency,
     balance: balanceStr,
     inrEquivalent,

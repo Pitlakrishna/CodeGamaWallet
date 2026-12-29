@@ -12,12 +12,14 @@ CREATE TABLE IF NOT EXISTS users (
   id BIGINT NOT NULL AUTO_INCREMENT,
   name VARCHAR(120) NOT NULL,
   email VARCHAR(255) NOT NULL,
+  wallet_id VARCHAR(150) NULL,
   country CHAR(2) NOT NULL DEFAULT 'IN',
   password_hash VARCHAR(255) NOT NULL,
   pin_hash VARCHAR(255) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_wallet_id (wallet_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Wallets (1:1 with users, balance guaranteed non-negative at DB layer)

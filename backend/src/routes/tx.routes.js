@@ -37,29 +37,16 @@ const withdrawSchema = z.object({
   note: noteSchema,
 });
 
-const transferSchema = z
-  .object({
-    recipientEmail: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .email('Recipient email must be valid.')
-      .optional(),
-    recipientWalletId: z
-      .union([z.number(), z.string()])
-      .transform((v) => Number(v))
-      .refine((v) => Number.isInteger(v) && v > 0, {
-        message: 'recipientWalletId must be a positive integer.',
-      })
-      .optional(),
-    amount: amountSchema,
-    pin: pinSchema,
-    note: noteSchema,
-  })
-  .refine((data) => Boolean(data.recipientEmail) || Boolean(data.recipientWalletId), {
-    message: 'Provide either recipientEmail or recipientWalletId.',
-    path: ['recipientEmail'],
-  });
+const transferSchema = z.object({
+  recipientWalletId: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+@cgm$/, 'Recipient must be a valid Wallet ID (e.g. alicesharma1@cgm).'),
+  amount: amountSchema,
+  pin: pinSchema,
+  note: noteSchema,
+});
 
 const historyQuerySchema = z.object({
   type: z
