@@ -1,0 +1,27 @@
+{
+  "name": "codegama-wallet-backend",
+  "version": "1.0.0",
+  "description": "ACID-compliant multi-currency Digital Wallet API (INR default) built with Express, MySQL InnoDB, JWT, Zod, and rate limiting.",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "check": "node --input-type=module -e \"import fs from 'fs'; import path from 'path'; import cp from 'child_process'; const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>{const p=path.join(d,e.name);return e.isDirectory()?walk(p):e.name.endsWith('.js')?[p]:[];}); const files=['server.js',...walk('src')]; for(const f of files){cp.execFileSync(process.execPath,['--check',f],{stdio:'inherit'});} console.log('Syntax OK ('+files.length+' files)');\""
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "decimal.js": "^10.4.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.11.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
