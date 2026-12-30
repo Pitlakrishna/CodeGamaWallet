@@ -30,15 +30,13 @@ app.use(
       return callback(new AppError(403, 'CORS_ORIGIN_DENIED', `Origin ${origin} not allowed by CORS policy.`));
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
   })
 );
 
 app.use(express.json({ limit: '100kb' }));
-app.use(express.urlencoded({ extended: false }));
 
-// General rate limiter across all API endpoints
 app.use('/api', generalLimiter);
 
 app.get('/api/health', (req, res) => {
