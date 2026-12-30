@@ -38,6 +38,7 @@ const generalLimiter = rateLimit({
   handler: buildRateLimitResponse(env.rateLimit.generalWindowMs, 'general'),
 });
 
+
 /**
  * Strict transaction rate limiter (per-user key when authenticated, IP fallback).
  * Mount AFTER `authenticate` middleware so req.user.id is populated.
