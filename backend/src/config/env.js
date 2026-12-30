@@ -14,11 +14,6 @@ function toInt(value, fallback) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function toBool(value, fallback = false) {
-  if (value === undefined || value === null || value === '') return fallback;
-  return String(value).toLowerCase() === 'true';
-}
-
 function toPositiveDecimalString(value, fallback) {
   if (value === undefined || value === null || String(value).trim() === '') {
     return fallback;
@@ -62,9 +57,9 @@ const dailyLimitUsdEquivalent = toPositiveDecimalString(
 const dailyLimitInr =
   process.env.DAILY_LIMIT_INR && String(process.env.DAILY_LIMIT_INR).trim() !== ''
     ? toPositiveDecimalString(
-        process.env.DAILY_LIMIT_INR,
-        new Decimal(dailyLimitUsdEquivalent).times(fxRatesToInr.USD).toFixed(4)
-      )
+      process.env.DAILY_LIMIT_INR,
+      new Decimal(dailyLimitUsdEquivalent).times(fxRatesToInr.USD).toFixed(4)
+    )
     : new Decimal(dailyLimitUsdEquivalent).times(fxRatesToInr.USD).toFixed(4);
 
 const env = Object.freeze({
@@ -89,10 +84,6 @@ const env = Object.freeze({
   }),
   fx: Object.freeze({
     ratesToInr: Object.freeze(fxRatesToInr),
-    externalFallbackEnabled: toBool(process.env.FX_EXTERNAL_FALLBACK_ENABLED, false),
-    apiUrl: process.env.FX_API_URL || 'https://open.er-api.com/v6/latest/INR',
-    cacheTtlMs: toInt(process.env.FX_CACHE_TTL_MS, 300000),
-    timeoutMs: toInt(process.env.FX_TIMEOUT_MS, 4000),
   }),
   fraud: Object.freeze({
     dailyLimitUsdEquivalent,

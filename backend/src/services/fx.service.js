@@ -1,16 +1,10 @@
 import Decimal from 'decimal.js';
-import env from '../config/env.js';
 import { SUPPORTED_CURRENCIES, BASE_RATES_TO_INR } from '../config/rates.js';
 import { AppError } from '../middlewares/errorHandler.js';
 
 Decimal.set({ precision: 36, rounding: Decimal.ROUND_HALF_UP });
 
-let cachedRates = {
-  rates: { ...BASE_RATES_TO_INR },
-  source: 'config',
-  updatedAt: new Date().toISOString(),
-  expiresAt: 0,
-};
+const CONFIG_UPDATED_AT = new Date().toISOString();
 
 function toMoneyString(value) {
   return new Decimal(value).toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4);
@@ -45,84 +39,15 @@ function parsePositiveAmount(amount) {
   return d;
 }
 
-async function fetchExternalRatesToInr() {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), env.fx.timeoutMs);
-
-  try {
-    const response = await fetch(env.fx.apiUrl, { signal: controller.signal });
-    if (!response.ok) {
-      throw new Error(`FX API responded with HTTP ${response.status}`);
-    }
-    const data = await response.json();
-    if (!data || !data.rates) {
-      throw new Error('FX API payload missing rates map');
-    }
-
-    // External API returns 1 INR = r TARGET -> 1 TARGET = 1 / r INR
-    const nextRates = { INR: '1.000000' };
-    for (const code of SUPPORTED_CURRENCIES) {
-      if (code === 'INR') continue;
-      const inrToTarget = data.rates[code];
-      if (!inrToTarget || Number(inrToTarget) <= 0) {
-        throw new Error(`FX API missing valid rate for ${code}`);
-      }
-      nextRates[code] = new Decimal(1).div(inrToTarget).toFixed(6);
-    }
-
-    return nextRates;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
 /**
- * Returns active INR-based rates (1 unit of currency in INR).
- * Uses static/env rates by default; optionally refreshes from external FX API with graceful fallback.
+ * Returns active INR-based rates (1 unit of currency in INR) from config/env.
  */
 async function getRatesToInr() {
-  const now = Date.now();
-  if (!env.fx.externalFallbackEnabled) {
-    return {
-      baseCurrency: 'INR',
-      rates: { ...BASE_RATES_TO_INR },
-      source: 'config',
-      updatedAt: cachedRates.updatedAt,
-    };
-  }
-
-  if (cachedRates.expiresAt > now && cachedRates.source === 'external') {
-    return {
-      baseCurrency: 'INR',
-      rates: { ...cachedRates.rates },
-      source: cachedRates.source,
-      updatedAt: cachedRates.updatedAt,
-    };
-  }
-
-  try {
-    const externalRates = await fetchExternalRatesToInr();
-    cachedRates = {
-      rates: externalRates,
-      source: 'external',
-      updatedAt: new Date().toISOString(),
-      expiresAt: now + env.fx.cacheTtlMs,
-    };
-  } catch (err) {
-    console.warn(`[FX] External FX lookup failed (${err.message}). Falling back to configured INR rates.`);
-    cachedRates = {
-      rates: { ...BASE_RATES_TO_INR },
-      source: 'config_fallback',
-      updatedAt: new Date().toISOString(),
-      expiresAt: now + Math.min(env.fx.cacheTtlMs, 60000),
-    };
-  }
-
   return {
     baseCurrency: 'INR',
-    rates: { ...cachedRates.rates },
-    source: cachedRates.source,
-    updatedAt: cachedRates.updatedAt,
+    rates: { ...BASE_RATES_TO_INR },
+    source: 'config',
+    updatedAt: CONFIG_UPDATED_AT,
   };
 }
 

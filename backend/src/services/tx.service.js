@@ -167,7 +167,7 @@ async function withdraw({ userId, amount, pin, note = null }) {
         inrEquivalent: fxMeta.inrEquivalent,
         fxRateToInr: fxMeta.fxRateToInr,
         referenceKey,
-        status: 'FLAGGED',
+        status: 'FAILED',
         note: `[${risk.code}] ${cleanNote || risk.message}`.slice(0, 255),
       };
       throw new AppError(risk.statusCode, risk.code, risk.message, risk.details);
@@ -356,7 +356,7 @@ async function transfer({
         inrEquivalent: conversion.inrEquivalent,
         fxRateToInr: conversion.fromRateToInr,
         referenceKey,
-        status: 'FLAGGED',
+        status: 'FAILED',
         note: `[${risk.code}] ${cleanNote || risk.message}`.slice(0, 255),
       };
       throw new AppError(risk.statusCode, risk.code, risk.message, risk.details);

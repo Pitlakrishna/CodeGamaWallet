@@ -19,7 +19,7 @@ function Detail({ item, close }: { item: Item; close: () => void }) {
         </strong>
         <dl>
           <dt>Status</dt>
-          <dd className={item.status === "FLAGGED" ? "debit" : "credit"}>
+          <dd className={item.status !== "COMPLETED" ? "debit" : "credit"}>
             {item.status}
           </dd>
           <dt>Type</dt>
@@ -139,7 +139,7 @@ export function History({ recent = false }: { recent?: boolean }) {
                         {(i.referenceKey || i.id).slice(0, 8)}…
                       </span>
                       <small>{date(i.createdAt)}</small>
-                      <strong className={i.status === "FLAGGED" ? "debit" : i.type}>
+                      <strong className={i.status !== "COMPLETED" ? "debit" : i.type}>
                         {i.type === "credit" ? "+" : "−"}
                         {money(i.amount, i.currency)}
                       </strong>

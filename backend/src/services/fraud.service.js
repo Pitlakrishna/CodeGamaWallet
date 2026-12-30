@@ -92,7 +92,7 @@ async function evaluateOutboundRisk(conn, { walletId, inrEquivalent }) {
 }
 
 /**
- * Persists a FLAGGED (or FAILED) audit entry using the pool OUTSIDE the rolled-back transaction
+ * Persists a FAILED audit entry using the pool OUTSIDE the rolled-back transaction
  * so wallet balances stay untouched while the fraud attempt remains auditable.
  */
 async function recordFlaggedAudit({
@@ -105,7 +105,7 @@ async function recordFlaggedAudit({
   fxRateToInr,
   referenceKey = null,
   note = null,
-  status = 'FLAGGED',
+  status = 'FAILED',
 }) {
   try {
     const truncatedNote = note ? String(note).slice(0, 255) : null;
