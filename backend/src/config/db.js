@@ -10,7 +10,7 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: env.db.connectionLimit,
   queueLimit: 0,
-  timezone: 'Z',
+  timezone: 'local', // Matches MySQL SYSTEM timezone so timestamps serialize to true UTC ISO strings
   decimalNumbers: false, // Preserve exact DECIMAL(18,4)/(18,6) strings from MySQL
   supportBigNumbers: true,
   bigNumberStrings: false,

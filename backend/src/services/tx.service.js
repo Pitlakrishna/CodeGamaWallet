@@ -32,11 +32,23 @@ async function verifyTransactionPin(userId, pin) {
   }
 }
 
-async function deposit({ userId, amount, pin, note = null }) {
+async function findExistingTx(conn, walletId, txType, referenceKey) {
+  if (!referenceKey) return null;
+  const [rows] = await conn.execute(
+    `SELECT id, tx_type, amount, currency, inr_equivalent, fx_rate_to_inr, reference_key, status, note, created_at
+     FROM transactions
+     WHERE wallet_id = ? AND tx_type = ? AND reference_key = ?
+     LIMIT 1`,
+    [walletId, txType, referenceKey]
+  );
+  return rows[0] || null;
+}
+
+async function deposit({ userId, amount, pin, note = null, idempotencyKey = null }) {
   await verifyTransactionPin(userId, pin);
   const amountDec = fxService.parsePositiveAmount(amount);
   const amountStr = fxService.toMoneyString(amountDec);
-  const referenceKey = crypto.randomUUID();
+  const referenceKey = idempotencyKey || crypto.randomUUID();
   const conn = await pool.getConnection();
 
   try {
@@ -55,6 +67,32 @@ async function deposit({ userId, amount, pin, note = null }) {
     }
 
     const wallet = walletRows[0];
+    const existing = await findExistingTx(conn, wallet.id, 'DEPOSIT', idempotencyKey);
+    if (existing) {
+      await conn.commit();
+      return {
+        idempotentReplay: true,
+        transaction: {
+          id: Number(existing.id),
+          txType: existing.tx_type,
+          direction: 'CREDIT',
+          amount: fxService.toMoneyString(existing.amount),
+          currency: existing.currency,
+          inrEquivalent: fxService.toMoneyString(existing.inr_equivalent),
+          fxRateToInr: fxService.toRateString(existing.fx_rate_to_inr),
+          rateSource: 'config',
+          referenceKey: existing.reference_key,
+          status: existing.status,
+          note: existing.note,
+        },
+        wallet: {
+          id: Number(wallet.id),
+          currency: wallet.currency,
+          balance: fxService.toMoneyString(wallet.balance),
+        },
+      };
+    }
+
     const currentBalance = new Decimal(wallet.balance);
     const newBalanceStr = fxService.toMoneyString(currentBalance.plus(amountDec));
 
@@ -110,11 +148,11 @@ async function deposit({ userId, amount, pin, note = null }) {
   }
 }
 
-async function withdraw({ userId, amount, pin, note = null }) {
+async function withdraw({ userId, amount, pin, note = null, idempotencyKey = null }) {
   await verifyTransactionPin(userId, pin);
   const amountDec = fxService.parsePositiveAmount(amount);
   const amountStr = fxService.toMoneyString(amountDec);
-  const referenceKey = crypto.randomUUID();
+  const referenceKey = idempotencyKey || crypto.randomUUID();
   const cleanNote = note ? String(note).trim().slice(0, 255) : null;
   const conn = await pool.getConnection();
 
@@ -136,6 +174,32 @@ async function withdraw({ userId, amount, pin, note = null }) {
     }
 
     const wallet = walletRows[0];
+    const existing = await findExistingTx(conn, wallet.id, 'WITHDRAWAL', idempotencyKey);
+    if (existing && existing.status === 'COMPLETED') {
+      await conn.commit();
+      return {
+        idempotentReplay: true,
+        transaction: {
+          id: Number(existing.id),
+          txType: existing.tx_type,
+          direction: 'DEBIT',
+          amount: fxService.toMoneyString(existing.amount),
+          currency: existing.currency,
+          inrEquivalent: fxService.toMoneyString(existing.inr_equivalent),
+          fxRateToInr: fxService.toRateString(existing.fx_rate_to_inr),
+          rateSource: 'config',
+          referenceKey: existing.reference_key,
+          status: existing.status,
+          note: existing.note,
+        },
+        wallet: {
+          id: Number(wallet.id),
+          currency: wallet.currency,
+          balance: fxService.toMoneyString(wallet.balance),
+        },
+      };
+    }
+
     const currentBalance = new Decimal(wallet.balance);
 
     if (currentBalance.lt(amountDec)) {
@@ -243,11 +307,12 @@ async function transfer({
   amount,
   pin,
   note = null,
+  idempotencyKey = null,
 }) {
   await verifyTransactionPin(userId, pin);
   const amountDec = fxService.parsePositiveAmount(amount);
   const amountStr = fxService.toMoneyString(amountDec);
-  const referenceKey = crypto.randomUUID();
+  const referenceKey = idempotencyKey || crypto.randomUUID();
   const cleanNote = note ? String(note).trim().slice(0, 255) : null;
 
   // Step 1: Resolve sender & recipient wallet IDs (lightweight lookup before locking in ascending order)
@@ -318,6 +383,48 @@ async function transfer({
     }
     if (!receiver) {
       throw new AppError(404, 'RECIPIENT_NOT_FOUND', 'Recipient wallet not found.');
+    }
+
+    const existingOut = await findExistingTx(conn, sender.id, 'TRANSFER_OUT', idempotencyKey);
+    if (existingOut && existingOut.status === 'COMPLETED') {
+      const [inRows] = await conn.execute(
+        `SELECT amount, currency, fx_rate_to_inr
+         FROM transactions
+         WHERE wallet_id = ? AND tx_type = 'TRANSFER_IN' AND reference_key = ?
+         LIMIT 1`,
+        [receiver.id, referenceKey]
+      );
+      const inRow = inRows[0];
+      await conn.commit();
+      return {
+        idempotentReplay: true,
+        referenceKey,
+        transaction: {
+          id: Number(existingOut.id),
+          txType: 'TRANSFER_OUT',
+          direction: 'DEBIT',
+          amount: fxService.toMoneyString(existingOut.amount),
+          currency: existingOut.currency,
+          inrEquivalent: fxService.toMoneyString(existingOut.inr_equivalent),
+          fxRateToInr: fxService.toRateString(existingOut.fx_rate_to_inr),
+          status: existingOut.status,
+          note: existingOut.note,
+        },
+        recipient: {
+          id: receiverWalletId,
+          walletId: recipientRow.wallet_handle,
+          name: recipientRow.name,
+          email: recipientRow.email,
+          creditedAmount: inRow ? fxService.toMoneyString(inRow.amount) : fxService.toMoneyString(existingOut.amount),
+          creditedCurrency: inRow ? inRow.currency : receiver.currency,
+          fxRateToInr: inRow ? fxService.toRateString(inRow.fx_rate_to_inr) : fxService.toRateString(existingOut.fx_rate_to_inr),
+        },
+        wallet: {
+          id: senderWalletId,
+          currency: sender.currency,
+          balance: fxService.toMoneyString(sender.balance),
+        },
+      };
     }
 
     const senderBalance = new Decimal(sender.balance);

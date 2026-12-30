@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   KEY idx_wallet_created (wallet_id, created_at),
   KEY idx_wallet_fraud_window (wallet_id, tx_type, status, created_at),
   KEY idx_reference_key (reference_key),
+  UNIQUE KEY uq_wallet_tx_reference (wallet_id, tx_type, reference_key),
   CONSTRAINT fk_transactions_wallet FOREIGN KEY (wallet_id) REFERENCES wallets (id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_transactions_counterparty_wallet FOREIGN KEY (counterparty_wallet_id) REFERENCES wallets (id) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT chk_transactions_amount_positive CHECK (amount > 0),

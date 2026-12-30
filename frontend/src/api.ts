@@ -253,10 +253,11 @@ async function requestApi<T>(
     method?: "GET" | "POST" | "PATCH";
     body?: object;
     cooldownGroup?: string;
+    idempotencyKey?: string;
     signal?: AbortSignal;
   } = {},
 ): Promise<T> {
-  const { method = "GET", body, cooldownGroup, signal } = options;
+  const { method = "GET", body, cooldownGroup, idempotencyKey, signal } = options;
   const token = sessionStorage.token;
   const group = cooldownGroup || path.split("?")[0];
 
@@ -276,6 +277,7 @@ async function requestApi<T>(
       headers: {
         ...(token ? { Authorization: "Bearer " + token } : {}),
         ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.any([
@@ -497,7 +499,7 @@ export type Intent = {
   };
 };
 
-export const execute = async ({ kind, body }: Intent): Promise<Receipt> => {
+export const execute = async ({ kind, key, body }: Intent): Promise<Receipt> => {
   const path =
     kind === "deposit"
       ? "transactions/deposit"
@@ -540,6 +542,7 @@ export const execute = async ({ kind, body }: Intent): Promise<Receipt> => {
     method: "POST",
     body,
     cooldownGroup: "payments",
+    idempotencyKey: key,
   });
 
   const source: Sum = {
